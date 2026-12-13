@@ -10,6 +10,7 @@ How to use what Neuhd-Herdr adds. For everything else, the [original herdr docs]
 - [Docking](#docking)
 - [Sidebar and footer](#sidebar-and-footer)
 - [Shortcuts](#shortcuts)
+- [Agent logins and quota meters](#agent-logins-and-quota-meters)
 - [Show your Claude quota](#show-your-claude-quota)
 - [Control many agents from scripts](#control-many-agents-from-scripts)
 - [Turn off update notices](#turn-off-update-notices)
@@ -165,9 +166,38 @@ rows = [["state_icon", "workspace"], ["branch", "git_status"]]
 
 Change any of them under `[keys]` in `~/.config/herdr/config.toml`. `herdr --default-config` prints every option.
 
+## Agent logins and quota meters
+
+![Logging in an agent, then hiding and showing meters](assets/fork/video/06-agent-logins.gif)
+
+Works with **Claude Code**, **Codex**, and **agy**. Install the agent first; herdr doesn't do that for you.
+
+| To | Do this |
+| --- | --- |
+| Open the logins list | Click a meter in the footer, or choose **agent logins** in the menu at the bottom of the sidebar |
+| Log in | Choose **log in…** under the agent. Finish in the popup, then press `Enter` to close it |
+| Switch accounts | **log in again or switch account…** |
+| Hide one meter | Choose its **[x] show meter in the footer**. Choose it again to bring it back |
+| Bring all meters back | **show every meter** |
+| Get fresh numbers now | **check every agent now** |
+| See bars and reset times | `prefix+f` gives each agent its own line |
+
+| The footer says | Meaning |
+| --- | --- |
+| `log in` | You are signed out of this agent. Click it |
+| `n/a` | No numbers yet |
+| Grey numbers and `stale` | The last numbers are old |
+
+Good to know:
+
+- The popup runs the agent's own command: `claude auth login`, `codex login`, or `agy login`. Herdr never sees your password.
+- Codex is checked every 5 minutes, and agy every 15. Hidden meters aren't checked at all.
+- The meters always show the accounts on the computer in front of you.
+- If your terminals run on another machine, the login happens there. You get a link or a code to open in your own browser.
+
 ## Show your Claude quota
 
-The footer says `quota: n/a` until Claude Code passes its numbers on. You need `jq`.
+Claude Code shares its limits only through its status line, so this meter needs a one-time setup. You need `jq`.
 
 1. From the Neuhd-Herdr folder, copy the script:
 
@@ -181,9 +211,16 @@ The footer says `quota: n/a` until Claude Code passes its numbers on. You need `
    { "statusLine": { "type": "command", "command": "~/.claude/herdr-quota.sh" } }
    ```
 
-3. Send any message in Claude Code. The footer fills in.
+3. Send any message in Claude Code. The meter fills in.
 
-Already have a status line script? Pipe the same JSON into `herdr-quota.sh` from inside it. The numbers stay on your machine, in `~/.cache/herdr/quota.json`.
+Already have a status line script? Skip step 2 and add this at the top of your script. Then use `"$input"` wherever the script read its input before:
+
+```bash
+input=$(cat)
+printf '%s' "$input" | ~/.claude/herdr-quota.sh >/dev/null
+```
+
+The numbers stay on your machine, in `~/.cache/herdr/quota.json`. They only move while you use Claude Code.
 
 ## Control many agents from scripts
 
@@ -226,10 +263,12 @@ This stops the notices only. `herdr update` would still install the original her
 | `herdr: command not found` | Add `~/.local/bin` to your `PATH` |
 | You installed a new build but see the old one | The old server is still running. Finish your work, run `herdr server stop` (this ends all its terminals), then start `herdr` |
 | Clicking and dragging do nothing | Check that `mouse_capture` isn't `false` in your config |
-| The footer says `quota: n/a` | Redo [Show your Claude quota](#show-your-claude-quota) and check that `jq` is installed |
+| The Claude meter says `n/a` or stays `stale` | Redo [Show your Claude quota](#show-your-claude-quota) and check that `jq` is installed. Then send a message in Claude Code |
+| An agent has no meter | Check that it is installed and not hidden: click the footer to open the logins list |
+| The footer is empty | Every meter is hidden. Open **agent logins** in the menu and choose **show every meter** |
 | The fork's features are gone | `herdr update` may have put the original back. Install the fork again |
 
-Still stuck? [Open an issue](https://github.com/TranscendentalSpirit/Neuhd-Herdr/issues). This fork is experimental, so a clear bug report really helps.
+Still stuck? [Open an issue](https://github.com/creoaurea-devlab/Neuhd-Herdr/issues). This fork is experimental, so a clear bug report really helps.
 
 ## Work on the code
 

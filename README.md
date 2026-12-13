@@ -4,7 +4,7 @@
 
 This is an unofficial fork: a calmer herdr, made by an ADHD mind, for running many coding agents without losing track of them.
 
-![Neuhd-Herdr with a section, a group, split terminals, and the quota footer](assets/fork/hero.png)
+![Neuhd-Herdr with a section, a group, split terminals, and the quota meters](assets/fork/hero.png)
 
 > [!WARNING]
 > **Experimental, and 100% vibe-coded.** Every change in this fork was written by AI agents, steered by one person. The test suite passes, but nobody has reviewed the code line by line. Expect rough edges, and do not trust it with work you cannot lose. For something dependable, use the [original herdr](https://github.com/herdrdev/herdr).
@@ -29,7 +29,7 @@ Ten agents in ten terminals is a lot to hold in your head, and more so in an ADH
 | [Compact overview](#compact-overview) | See every terminal at once | [23 s](assets/fork/video/03-overview.mp4) |
 | [Visual docking](#visual-docking) | Rearrange terminals by dragging | [23 s](assets/fork/video/04-docking.mp4) |
 | [Calm layout](#calm-layout) | Hide, fold, and resize what surrounds your work | [27 s](assets/fork/video/05-calm-layout.mp4) |
-| [Quota footer](#quota-footer) | Your Claude limits, always in view | |
+| [Agent logins and quota meters](#agent-logins-and-quota-meters) | Log in Claude, Codex, and agy, and see what each has left | [35 s](assets/fork/video/06-agent-logins.mp4) |
 | [Commands for many agents](#commands-for-many-agents) | Wait for, prompt, and read agents from scripts | |
 
 The animations below play by themselves. The video links go to the same recordings as MP4, which you can pause.
@@ -82,11 +82,21 @@ Press `Ctrl+B`, then `A` to hide the agents list. Drag the sidebar edge to make 
 
 | Agents list hidden | Footer unfolded |
 | --- | --- |
-| ![Sidebar with the agents list hidden](assets/fork/agents-hidden.png) | ![Taller footer at the bottom of the window](assets/fork/footer.png) |
+| ![Sidebar with the agents list hidden](assets/fork/agents-hidden.png) | ![Taller footer with one line of meters for each agent](assets/fork/footer.png) |
 
-### Quota footer
+### Agent logins and quota meters
 
-The bottom bar shows how much of your Claude 5-hour and weekly limits you have used, and when they reset. It needs a [one-time setup](MANUAL.md#show-your-claude-quota).
+The bottom bar shows how much of each agent's limits you have used: **Claude Code**, **Codex**, and **agy**. Click it to log in, switch accounts, or hide a meter.
+
+![Logging in Codex from the footer, seeing its meter appear, then hiding and showing meters](assets/fork/video/06-agent-logins.gif)
+
+| Logins and hide switches in one place | The agent's own login, in a popup |
+| --- | --- |
+| ![The logins tab, with usage, a login entry, and a show switch for each agent](assets/fork/logins.png) | ![A popup running codex login](assets/fork/login-popup.png) |
+
+- Each agent signs in by itself. Herdr never sees your password.
+- Codex and agy meters work right away. Claude's needs a [one-time setup](MANUAL.md#show-your-claude-quota).
+- Agents you haven't installed take up no space.
 
 ### Commands for many agents
 
@@ -114,7 +124,7 @@ Built and tested on Linux x86_64 only. The macOS and Windows code comes from the
 **2. Build and install:**
 
 ```bash
-git clone https://github.com/TranscendentalSpirit/Neuhd-Herdr.git
+git clone https://github.com/creoaurea-devlab/Neuhd-Herdr.git
 cd Neuhd-Herdr
 cargo build --locked --profile ship
 install -Dm755 target/ship/herdr ~/.local/bin/herdr
@@ -136,7 +146,7 @@ Then follow [Your first five minutes](MANUAL.md#your-first-five-minutes).
 
 - **[herdr](https://github.com/herdrdev/herdr)** is created by **[Ogulcan Celik](https://github.com/ogulcancelik)**, with Can Celik, [JJ Liebig](https://github.com/JJLiebig), akbash, Eric Yue, and [everyone else who contributed](https://github.com/herdrdev/herdr/graphs/contributors). Website and docs: [herdr.dev](https://herdr.dev).
 - Their full commit history is kept in this repository. The fork starts at commit [`ee5bfb50`](https://github.com/herdrdev/herdr/commit/ee5bfb5041bb3e4a49d591c72308aae3c81ecdde), after version 0.9.5.
-- This fork is not affiliated with or endorsed by the herdr project. Please report fork bugs [here](https://github.com/TranscendentalSpirit/Neuhd-Herdr/issues), not to them.
+- This fork is not affiliated with or endorsed by the herdr project. Please report fork bugs [here](https://github.com/creoaurea-devlab/Neuhd-Herdr/issues), not to them.
 
 ## Contribute
 

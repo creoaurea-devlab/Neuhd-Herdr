@@ -11,7 +11,8 @@ Changes made in Neuhd-Herdr on top of upstream herdr `ee5bfb50`. Upstream's own 
 - Sidebar groups, stored per client, with header colors.
 - Compact overview with live cards of 1, 4, 5, or 10 lines.
 - Visual docking for panes and tabs, and the `layout.dock` API method.
-- Footer bar with a Claude quota widget (`prefix+f`), and `contrib/herdr-quota.sh` to feed it.
+- Agent logins: sign in to Claude Code, Codex, or agy from the footer, the menu, or settings. Each runs its own login command in a popup, through the new `agent.login` API method.
+- Footer bar (`prefix+f`) with a quota meter for each of those agents. Every meter can be hidden. `contrib/herdr-quota.sh` feeds the Claude one.
 - Fold or hide the agents list (`prefix+a`), and comfy or compact sidebar spacing.
 - Resizable sidebar and a grouped pane menu with entries you can hide.
 - `agent list --status`, `agent wait-any`, `agent prompt-many`, `agent view set|clear`, and `pane excerpts`.
