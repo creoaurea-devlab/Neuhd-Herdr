@@ -322,6 +322,7 @@ fn every_dialog_and_menu_occludes_its_panel_not_the_whole_screen() {
             notice: None,
             section_status: String::new(),
             pane_menu: Default::default(),
+            logins: Vec::new(),
         }),
     ];
     for overlay in overlays {

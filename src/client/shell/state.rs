@@ -51,6 +51,10 @@ pub(crate) struct ClientShellConfig {
     pub(super) preferences: preferences::ClientChromePreferences,
     /// Where the footer reads Claude quota from; `None` shows `quota: n/a`.
     pub(super) quota_path: Option<std::path::PathBuf>,
+    /// How to ask an agent for its account; `None` runs no agent command.
+    pub(super) quota_probe: Option<super::agent_quota::QuotaProbe>,
+    /// This client's own server runs on another computer (`herdr --remote`).
+    pub(super) server_is_remote: bool,
     pub(super) startup_config_diagnostic: Option<String>,
     pub(super) startup_onboarding: bool,
 }
@@ -490,6 +494,7 @@ pub(super) enum ClientSettingsSection {
     Sound,
     Toast,
     Integrations,
+    Logins,
     Sidebar,
     View,
     PaneMenu,
@@ -502,6 +507,7 @@ impl ClientSettingsSection {
         Self::Sound,
         Self::Toast,
         Self::Integrations,
+        Self::Logins,
         Self::Sidebar,
         Self::View,
         Self::PaneMenu,
@@ -514,6 +520,7 @@ impl ClientSettingsSection {
             Self::Sound => "sound",
             Self::Toast => "toasts",
             Self::Integrations => "integrations",
+            Self::Logins => "logins",
             Self::Sidebar => "sidebar",
             Self::View => "view",
             Self::PaneMenu => "pane menu",
@@ -538,6 +545,8 @@ pub(super) struct ClientSettingsOverlay {
     pub(super) section_status: String,
     /// Pane right-click menu visibility shown by the pane menu section.
     pub(super) pane_menu: PaneMenuVisibility,
+    /// Accounts and meters shown by the logins section.
+    pub(super) logins: Vec<super::agent_accounts::LoginView>,
 }
 
 #[derive(Debug)]
@@ -1127,6 +1136,7 @@ pub(crate) struct ClientShellState {
     pub(super) sidebar_sections: SidebarSections,
     /// Bottom bar (visibility, height, quota cache); client presentation only.
     pub(super) footer: super::footer::Footer,
+    pub(super) agent_accounts: super::agent_accounts::AgentAccounts,
     pub(super) agent_panel_sort_manual: bool,
     pub(super) sidebar_sizing: SidebarSizing,
     pub(super) terminal_overview: TerminalOverview,
@@ -1294,7 +1304,11 @@ impl ClientShellState {
                 .or_default()
                 .extend(saved.collapsed_groups);
         }
-        let quota_path = config.quota_path.clone();
+        let agent_accounts = super::agent_accounts::AgentAccounts::new(
+            preferences.quota_meters.as_ref(),
+            config.quota_path.clone(),
+            config.quota_probe,
+        );
         Self {
             machine_diagnostics: Default::default(),
             config,
@@ -1318,10 +1332,8 @@ impl ClientShellState {
             sidebar_sections: SidebarSections::from_preferences(
                 preferences.sidebar_sections.as_ref(),
             ),
-            footer: super::footer::Footer::from_preferences(
-                preferences.footer.as_ref(),
-                quota_path,
-            ),
+            footer: super::footer::Footer::from_preferences(preferences.footer.as_ref()),
+            agent_accounts,
             agent_panel_sort_manual: preferences.agent_panel_sort.is_some(),
             sidebar_sizing: SidebarSizing::default(),
             terminal_overview,
@@ -1976,6 +1988,7 @@ impl ClientShellState {
             .as_deref()
             .map(|popup| popup.terminal_id.clone());
         if previous_popup != next_popup {
+            self.agent_accounts.popup_changed(next_popup.is_some());
             if next_popup.is_some() && matches!(self.overlay, Some(ClientShellOverlay::Settings(_)))
             {
                 self.cancel_settings_overlay();
@@ -2195,7 +2208,6 @@ impl ClientShellState {
             .chain(self.terminal_overview.next_deadline())
             .chain(self.dock.next_deadline())
             .chain(self.space_groups.next_deadline())
-            .chain(self.footer.next_deadline())
             .min()
             .map(|deadline| deadline.saturating_duration_since(now).min(default))
             .unwrap_or(default)

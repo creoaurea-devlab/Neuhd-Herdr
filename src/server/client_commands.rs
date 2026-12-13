@@ -283,6 +283,10 @@ mod tests {
             actual.remove("layout.dock").as_deref(),
             Some("4b11fd3b91780a5aa0bb6cbd4e7613de7ca23c7aaa32113b911bb95b83408322")
         );
+        assert_eq!(
+            actual.remove("agent.login").as_deref(),
+            Some("659f26f10e1dec13e53f224c59f1610a45ed9578254ca3403134722a0b4cac4c")
+        );
 
         assert_eq!(
             actual, expected,

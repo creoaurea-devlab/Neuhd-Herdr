@@ -259,6 +259,29 @@ pub(crate) fn pane_custom_command_pty_builder(command: &str) -> portable_pty::Co
     pane_custom_command_pty_builder_platform(command)
 }
 
+/// Shell text that runs one agent's sign-in command and keeps its result on screen until the
+/// user closes the popup. `program` and `command` are fixed strings, never user input.
+pub(crate) fn login_popup_command(program: &str, command: &str) -> String {
+    login_popup_command_platform(program, command)
+}
+
+/// Ctrl+C stops the sign-in but not this script, so the result line still appears.
+#[cfg(not(windows))]
+fn login_popup_command_platform(program: &str, command: &str) -> String {
+    format!(
+        "trap : INT\n\
+         PATH=\"$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin\"\n\
+         if command -v {program} >/dev/null 2>&1; then\n\
+         printf '$ %s\\n\\n' '{command}'\n\
+         if {command}; then printf '\\nFinished. '; else printf '\\nNot signed in. '; fi\n\
+         else\n\
+         printf '%s was not found on this computer. Install it, then try again.\\n\\n' '{program}'\n\
+         fi\n\
+         printf 'Press Enter to close.'\n\
+         read -r _\n"
+    )
+}
+
 pub(crate) fn apply_pane_runtime_marker(command: &mut portable_pty::CommandBuilder) {
     apply_pane_runtime_marker_platform(command);
 }
@@ -998,6 +1021,32 @@ mod tests {
         assert_eq!(
             read_limited_reader(input, 16).expect("limited read"),
             LimitedRead::Empty
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_popup_reports_success_failure_and_a_missing_program() {
+        let run = |program: &str, command: &str| {
+            let output = std::process::Command::new("/bin/sh")
+                .arg("-c")
+                .arg(login_popup_command(program, command))
+                .stdin(std::process::Stdio::null())
+                .output()
+                .expect("shell");
+            String::from_utf8_lossy(&output.stdout).into_owned()
+        };
+        let done = run("echo", "echo welcome");
+        assert!(
+            done.starts_with("$ echo welcome\n\nwelcome\n\nFinished. "),
+            "{done:?}"
+        );
+        assert!(run("false", "false").contains("\nNot signed in. Press Enter to close."));
+        let missing = run("herdr-no-such-agent", "herdr-no-such-agent login");
+        assert_eq!(
+            missing,
+            "herdr-no-such-agent was not found on this computer. Install it, then try again.\n\n\
+             Press Enter to close."
         );
     }
 

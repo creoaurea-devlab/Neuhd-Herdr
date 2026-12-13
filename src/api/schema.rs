@@ -149,6 +149,7 @@ operations::define_operations! {
     PluginPaneClose(PluginPaneCloseParams) => "plugin.pane.close", true, false;
     PaneExcerpts(PaneExcerptsParams) => "pane.excerpts", false, true;
     LayoutDock(LayoutDockParams) => "layout.dock", true, true;
+    AgentLogin(AgentLoginParams) => "agent.login", true, true;
 }
 
 #[cfg(test)]

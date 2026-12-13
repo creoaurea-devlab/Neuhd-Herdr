@@ -415,7 +415,7 @@ fn quota_is_read_by_the_tick_never_by_render() {
 
     let now = Instant::now();
     let mut outcome = ClientShellInput::default();
-    state.tick_footer(now, &mut outcome);
+    state.tick_agent_accounts(now, &mut outcome);
     assert!(outcome.repaint);
     let frame = recompose(&mut state, COLS, ROWS);
     let last = row_text(&frame, ROWS - 1);
@@ -428,10 +428,10 @@ fn quota_is_read_by_the_tick_never_by_render() {
     // Within five seconds the file is not read again, so a change is not seen yet.
     std::fs::write(&path, r#"{"five_hour":{"pct":90}}"#).expect("rewrite");
     let mut early = ClientShellInput::default();
-    state.tick_footer(now + Duration::from_secs(4), &mut early);
+    state.tick_agent_accounts(now + Duration::from_secs(4), &mut early);
     assert!(!early.repaint);
     let mut later = ClientShellInput::default();
-    state.tick_footer(now + Duration::from_secs(5), &mut later);
+    state.tick_agent_accounts(now + Duration::from_secs(5), &mut later);
     assert!(later.repaint);
     let frame = recompose(&mut state, COLS, ROWS);
     let last = row_text(&frame, ROWS - 1);
@@ -448,7 +448,7 @@ fn old_quota_data_renders_grey_and_stale() {
         stamp - 11 * 60
     );
     let (mut state, path) = quota_state("stale", Some(&file));
-    state.tick_footer(Instant::now(), &mut ClientShellInput::default());
+    state.tick_agent_accounts(Instant::now(), &mut ClientShellInput::default());
     let frame = recompose(&mut state, COLS, ROWS);
     assert!(row_text(&frame, ROWS - 1).contains("stale"));
     let grey = crate::protocol::color_to_u32(state.config.palette.overlay0);
@@ -465,13 +465,13 @@ fn old_quota_data_renders_grey_and_stale() {
 #[test]
 fn missing_or_garbled_quota_file_shows_na() {
     let (mut state, path) = quota_state("missing", None);
-    state.tick_footer(Instant::now(), &mut ClientShellInput::default());
+    state.tick_agent_accounts(Instant::now(), &mut ClientShellInput::default());
     let frame = recompose(&mut state, COLS, ROWS);
     assert!(row_text(&frame, ROWS - 1).contains("quota: n/a"));
 
     std::fs::write(&path, "{ not json").expect("garbage");
     let mut outcome = ClientShellInput::default();
-    state.tick_footer(Instant::now() + Duration::from_secs(5), &mut outcome);
+    state.tick_agent_accounts(Instant::now() + Duration::from_secs(5), &mut outcome);
     assert!(!outcome.repaint, "n/a stays n/a");
     let frame = recompose(&mut state, COLS, ROWS);
     assert!(row_text(&frame, ROWS - 1).contains("quota: n/a"));
@@ -487,7 +487,7 @@ fn quota_widget_fits_narrow_and_wide_footers() {
         stamp + 3 * 86_400
     );
     let (mut state, path) = quota_state("widths", Some(&file));
-    state.tick_footer(Instant::now(), &mut ClientShellInput::default());
+    state.tick_agent_accounts(Instant::now(), &mut ClientShellInput::default());
     for cols in [40, 80, 200] {
         let frame = recompose(&mut state, cols, 20);
         let last = row_text(&frame, 19);
@@ -506,9 +506,8 @@ fn hidden_footer_does_not_poll() {
     let (mut state, path) = quota_state("hidden", Some(r#"{"five_hour":{"pct":10}}"#));
     state.footer.visible = false;
     let mut outcome = ClientShellInput::default();
-    state.tick_footer(Instant::now(), &mut outcome);
+    state.tick_agent_accounts(Instant::now(), &mut outcome);
     assert!(!outcome.repaint);
-    assert_eq!(state.footer.next_deadline(), None);
     let _ = std::fs::remove_file(&path);
 }
 

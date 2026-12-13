@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+mod agent_login;
 mod agent_view;
 mod agents;
 mod docking;
@@ -1194,6 +1195,7 @@ impl App {
             Method::PaneRead(params) => return self.handle_pane_read(request.id, params),
             Method::PaneExcerpts(params) => return self.handle_pane_excerpts(request.id, params),
             Method::LayoutDock(params) => return self.handle_layout_dock(request.id, params),
+            Method::AgentLogin(params) => return self.handle_agent_login(request.id, params),
             Method::PaneReportAgent(params) => {
                 return self.handle_pane_report_agent(request.id, params);
             }

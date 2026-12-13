@@ -270,6 +270,28 @@ mod tests {
     }
 
     #[test]
+    fn login_popup_does_not_replace_an_open_popup() {
+        let mut app = app_with_popup();
+        let before = app.state.popup_pane.as_ref().unwrap().terminal_id.clone();
+
+        let response = app.handle_api_request(crate::api::schema::Request {
+            id: "login".into(),
+            method: crate::api::schema::Method::AgentLogin(crate::api::schema::AgentLoginParams {
+                agent: crate::api::schema::LoginAgent::Codex,
+                no_browser: false,
+            }),
+        });
+
+        let response: crate::api::schema::ErrorResponse = serde_json::from_str(&response).unwrap();
+        assert_eq!(response.error.code, "popup_already_open");
+        assert_eq!(
+            app.state.popup_pane.as_ref().unwrap().terminal_id,
+            before,
+            "the open popup stays"
+        );
+    }
+
+    #[test]
     fn popup_close_api_closes_only_active_popup() {
         let mut app = app_with_popup();
         let close = || crate::api::schema::Request {

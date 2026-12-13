@@ -10,6 +10,8 @@ pub(super) enum ClientGlobalMenuAction {
     ToggleAgents,
     /// Show or hide the footer bar.
     ToggleFooter,
+    /// Sign in to an agent, or choose the quota meters.
+    AgentLogins,
 }
 
 pub(super) fn global_menu_attention(snapshot: &ClientShellSnapshot) -> bool {
@@ -59,6 +61,7 @@ pub(super) fn global_menu_items(
     items.push(("full ⇄ compact", ClientGlobalMenuAction::ToggleOverview));
     items.push(("agents on/off", ClientGlobalMenuAction::ToggleAgents));
     items.push(("footer on/off", ClientGlobalMenuAction::ToggleFooter));
+    items.push(("agent logins", ClientGlobalMenuAction::AgentLogins));
     items
 }
 
@@ -116,6 +119,7 @@ impl ClientShellState {
             ClientGlobalMenuAction::ToggleOverview => self.toggle_overview_mode(outcome),
             ClientGlobalMenuAction::ToggleAgents => self.toggle_agents_hidden(outcome),
             ClientGlobalMenuAction::ToggleFooter => self.toggle_footer_visible(outcome),
+            ClientGlobalMenuAction::AgentLogins => self.open_logins(None, outcome),
         }
         outcome.repaint = true;
     }

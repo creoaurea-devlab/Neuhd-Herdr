@@ -48,10 +48,14 @@ pub(super) fn render_settings_overlay(
         ClientSettingsSection::PaneMenu => {
             9 + super::super::pane_menu::PANE_MENU_SETTINGS_ROWS.len() as u16 + 2
         }
+        // Title, rule, a line per agent, and every row fit the same way.
+        ClientSettingsSection::Logins => {
+            9 + (super::super::agent_accounts::LOGIN_ROWS.len() + settings.logins.len()) as u16 + 2
+        }
         _ => 22,
     };
     // Wide enough for every section tab; narrower screens scroll the tab strip.
-    let popup = popup(buffer.area, 88, height)?;
+    let popup = popup(buffer.area, 97, height)?;
     let inner = panel(buffer, popup, palette.accent, palette.panel_bg)?;
     if inner.width < 20 || inner.height < 8 {
         return None;
@@ -219,6 +223,9 @@ pub(super) fn render_settings_overlay(
         ClientSettingsSection::Integrations => {
             render_integrations(buffer, content, settings, palette);
         }
+        ClientSettingsSection::Logins => {
+            render_logins_section(buffer, content, settings, palette, &mut choice_hits);
+        }
         ClientSettingsSection::Sidebar => {
             render_action_section(
                 buffer,
@@ -263,6 +270,7 @@ pub(super) fn render_settings_overlay(
             match settings.section {
                 ClientSettingsSection::Integrations => " ↵ install ",
                 ClientSettingsSection::PaneMenu => " ↵ toggle ",
+                ClientSettingsSection::Logins => " ↵ select ",
                 _ => " ↵ apply ",
             },
             Style::default()
@@ -462,6 +470,145 @@ fn render_pane_menu_section(
             buffer.set_style(rect, Style::default().fg(palette.overlay0));
         }
         hits.push((rect, index));
+    }
+}
+
+/// Per agent a line with its account and usage, then its login and meter rows. The list scrolls
+/// to keep the selected row visible on short screens.
+fn render_logins_section(
+    buffer: &mut Buffer,
+    area: Rect,
+    settings: &ClientSettingsOverlay,
+    palette: &Palette,
+    hits: &mut Vec<(Rect, usize)>,
+) {
+    use super::super::agent_accounts::{login_row_label, LoginRow, LOGINS_TITLE, LOGIN_ROWS};
+
+    put_text(
+        buffer,
+        area.x,
+        area.y,
+        area.width,
+        LOGINS_TITLE,
+        Style::default()
+            .fg(palette.text)
+            .bg(palette.panel_bg)
+            .add_modifier(Modifier::BOLD),
+    );
+    put_text(
+        buffer,
+        area.x,
+        area.y + 1,
+        area.width,
+        &settings.section_status,
+        Style::default().fg(palette.overlay1).bg(palette.panel_bg),
+    );
+    let list = Rect::new(
+        area.x,
+        area.y.saturating_add(2),
+        area.width,
+        area.height.saturating_sub(2),
+    );
+    // `None` is an agent's own line, drawn above its first row.
+    let mut lines = Vec::new();
+    for (index, row) in LOGIN_ROWS.iter().enumerate() {
+        if let LoginRow::Login(agent) = row {
+            lines.push((
+                settings.logins.iter().find(|view| view.agent == *agent),
+                None,
+            ));
+        }
+        lines.push((None, Some((index, *row))));
+    }
+    let visible = usize::from(list.height);
+    if visible == 0 {
+        return;
+    }
+    let selected_line = lines
+        .iter()
+        .position(|(_, row)| row.is_some_and(|(index, _)| index == settings.selected))
+        .unwrap_or(0);
+    let scroll = (selected_line + 1).saturating_sub(visible);
+    for (offset, (view, row)) in lines.into_iter().skip(scroll).take(visible).enumerate() {
+        let rect = Rect::new(list.x, list.y + offset as u16, list.width, 1);
+        if let Some(view) = view {
+            render_login_header(buffer, rect, view, palette);
+        }
+        if let Some((index, row)) = row {
+            let label = match row {
+                LoginRow::Login(_) | LoginRow::ShowMeter(_) => {
+                    format!("  {}", login_row_label(row, &settings.logins))
+                }
+                LoginRow::CheckNow | LoginRow::ShowAll => login_row_label(row, &settings.logins),
+            };
+            draw_choice(
+                buffer,
+                rect,
+                &label,
+                index == settings.selected,
+                false,
+                palette,
+            );
+            hits.push((rect, index));
+        }
+    }
+}
+
+fn render_login_header(
+    buffer: &mut Buffer,
+    rect: Rect,
+    view: &super::super::agent_accounts::LoginView,
+    palette: &Palette,
+) {
+    use super::super::agent_accounts::LoginStatus;
+    use super::super::agent_quota::QuotaAgent;
+    use super::super::footer_quota::{usage_segments, MeterView};
+
+    let status_color = match view.status {
+        LoginStatus::SignedIn => palette.green,
+        LoginStatus::SignedOut => palette.yellow,
+        _ => palette.overlay1,
+    };
+    let muted = Style::default().fg(palette.overlay1);
+    let mut segments = vec![
+        (
+            format!(" {:<8}", view.agent.id()),
+            Style::default()
+                .fg(palette.text)
+                .add_modifier(Modifier::BOLD),
+        ),
+        (
+            view.status.label().to_owned(),
+            Style::default().fg(status_color),
+        ),
+    ];
+    // The mark keeps its two columns, so the numbers do not jump when a check ends.
+    let busy = view.refreshing && view.status != LoginStatus::Checking;
+    segments.push((if busy { " …" } else { "  " }.to_owned(), muted));
+    let used = segments
+        .iter()
+        .map(|(text, _)| display_width(text))
+        .sum::<u16>()
+        .saturating_add(3);
+    if matches!(view.meter, MeterView::Ready { .. }) {
+        segments.push(("   ".to_owned(), muted));
+        segments.extend(usage_segments(
+            &view.meter,
+            rect.width.saturating_sub(used),
+            palette,
+        ));
+    } else if view.agent == QuotaAgent::Claude && view.status == LoginStatus::SignedIn {
+        // The one meter that needs a setup step.
+        segments.push((
+            " · usage appears once the status line script is set up (see the manual)".to_owned(),
+            muted,
+        ));
+    }
+    let mut x = rect.x;
+    for (text, style) in segments {
+        let width = display_width(&text).min(rect.right().saturating_sub(x));
+        put_text(buffer, x, rect.y, width, &text, style.bg(palette.panel_bg));
+        x += width;
     }
 }
 

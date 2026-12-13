@@ -253,6 +253,7 @@ impl HeadlessServer {
         matches!(
             method,
             Method::AgentFocus(_)
+                | Method::AgentLogin(_)
                 | Method::CommandInvoke(_)
                 | Method::LayoutSetSplitRatio(_)
                 | Method::PaneClose(_)
@@ -294,6 +295,7 @@ impl HeadlessServer {
         matches!(
             method,
             Method::AgentFocus(_)
+                | Method::AgentLogin(_)
                 | Method::CommandInvoke(_)
                 | Method::LayoutSetSplitRatio(_)
                 | Method::PaneClose(_)

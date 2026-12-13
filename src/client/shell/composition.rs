@@ -109,7 +109,7 @@ impl ClientShellState {
         self.hits.footer = super::footer::render_footer(
             &mut buffer,
             layout.footer,
-            &self.footer.quota.view,
+            &self.agent_accounts.shown_meters(),
             self.config.mouse_capture,
             &self.config.palette,
         );
@@ -270,7 +270,7 @@ impl ClientShellState {
         self.hits.footer = super::footer::render_footer(
             &mut buffer,
             footer_area,
-            &self.footer.quota.view,
+            &self.agent_accounts.shown_meters(),
             self.config.mouse_capture,
             &self.config.palette,
         );

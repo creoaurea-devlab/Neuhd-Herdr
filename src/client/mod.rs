@@ -200,6 +200,7 @@ fn run_client_with_mode(
             .with_startup_onboarding(loaded_config.config.should_show_onboarding())
             .with_keybinding_source(keybinding_source)
             .with_process_endpoint_preferences(&socket_path)
+            .with_agent_checks()
     });
     let mouse_capture = loaded_config.config.ui.mouse_capture;
     let mouse_scroll_lines = loaded_config.config.ui.mouse_scroll_lines();
@@ -2334,7 +2335,7 @@ async fn run_client_loop(
                         let shell = state.shell.as_mut().expect("checked shell mode");
                         let mut outcome = shell.tick_selection_autoscroll(now);
                         shell.tick_sidebar_resize(now, &mut outcome);
-                        shell.tick_footer(now, &mut outcome);
+                        shell.tick_agent_accounts(now, &mut outcome);
                         shell.tick_terminal_overview(now, &mut outcome);
                         shell.tick_docking(now, &mut outcome);
                         shell.tick_space_groups(now, &mut outcome);

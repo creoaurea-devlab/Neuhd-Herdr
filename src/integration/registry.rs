@@ -136,6 +136,14 @@ pub(crate) fn command_available(command: &str) -> bool {
     })
 }
 
+/// First runnable `command` in `folders`, in order.
+pub(crate) fn find_command(command: &str, folders: &[PathBuf]) -> Option<PathBuf> {
+    folders
+        .iter()
+        .flat_map(|dir| command_path_candidates(dir, command))
+        .find(|path| executable_file_exists(path))
+}
+
 pub(crate) fn command_path_candidates(dir: &Path, command: &str) -> Vec<PathBuf> {
     let base = dir.join(command);
 

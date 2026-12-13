@@ -206,6 +206,7 @@ mod tests {
             "plugin.pane.focus",
             "plugin.pane.close",
             "layout.dock",
+            "agent.login",
         ]
         .into_iter()
         .collect::<BTreeSet<_>>();

@@ -196,6 +196,24 @@ cli_params! {
     }
 }
 
+/// An agent whose command-line tool has its own sign-in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginAgent {
+    Claude,
+    Codex,
+    Agy,
+}
+
+/// Opens the agent's own sign-in command in a popup. Herdr never handles the credentials.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct AgentLoginParams {
+    pub agent: LoginAgent,
+    /// Ask the agent to print a link or code instead of opening a browser on the server.
+    #[serde(default, skip_serializing_if = "super::is_false")]
+    pub no_browser: bool,
+}
+
 cli_params! {
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
     pub struct AgentPromptParams => AgentPromptProjection {

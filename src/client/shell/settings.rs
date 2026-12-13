@@ -78,6 +78,7 @@ impl ClientShellState {
             notice: None,
             section_status: String::new(),
             pane_menu: self.pane_menu_visibility(),
+            logins: self.login_views(),
         }));
     }
 
@@ -95,6 +96,7 @@ impl ClientShellState {
                 }
             ),
             ClientSettingsSection::View => self.overview_settings_status(),
+            ClientSettingsSection::Logins => self.logins_settings_status(),
             _ => String::new(),
         }
     }
@@ -119,6 +121,7 @@ impl ClientShellState {
             ClientSettingsSection::Sound => usize::from(!self.config.sound_enabled),
             ClientSettingsSection::Toast => toast_index(self.config.toast_delivery),
             ClientSettingsSection::Integrations
+            | ClientSettingsSection::Logins
             | ClientSettingsSection::Sidebar
             | ClientSettingsSection::PaneMenu => 0,
             ClientSettingsSection::View => {
@@ -154,6 +157,9 @@ impl ClientShellState {
         if request_integrations {
             self.queue_integration_list(outcome, true);
         }
+        if section == ClientSettingsSection::Logins {
+            self.logins_section_opened(std::time::Instant::now());
+        }
         outcome.repaint = true;
     }
 
@@ -177,6 +183,7 @@ impl ClientShellState {
                 ClientSettingsSection::Indicators | ClientSettingsSection::Sound => 2,
                 ClientSettingsSection::Toast => 4,
                 ClientSettingsSection::Integrations => settings.integrations.len(),
+                ClientSettingsSection::Logins => super::agent_accounts::LOGIN_ROWS.len(),
                 ClientSettingsSection::Sidebar => SIDEBAR_SETTINGS_CHOICES.len(),
                 ClientSettingsSection::View => VIEW_SETTINGS_CHOICES.len(),
                 ClientSettingsSection::PaneMenu => super::pane_menu::PANE_MENU_SETTINGS_ROWS.len(),
@@ -303,6 +310,7 @@ impl ClientShellState {
                 );
             }
             ClientSettingsSection::Integrations => self.install_recommended_integrations(outcome),
+            ClientSettingsSection::Logins => self.apply_login_choice(selected, outcome),
             ClientSettingsSection::Sidebar => self.apply_sidebar_settings_choice(selected, outcome),
             ClientSettingsSection::View => self.apply_view_settings_choice(selected, outcome),
             ClientSettingsSection::PaneMenu => {

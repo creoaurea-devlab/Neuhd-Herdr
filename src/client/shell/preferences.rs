@@ -100,6 +100,18 @@ impl ClientPaneMenuPreferences {
     }
 }
 
+/// Footer quota meters hidden by the user, by agent identifier. Identifiers this client does not
+/// know are kept, like the pane menu's.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub(super) struct QuotaMeterPreferences {
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "lenient_ids"
+    )]
+    pub(super) hidden: Vec<String>,
+}
+
 /// Keeps the readable string identifiers of a list and drops everything else.
 fn lenient_ids<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
@@ -185,6 +197,13 @@ pub(super) struct ClientChromePreferences {
         deserialize_with = "lenient"
     )]
     pub(super) footer: Option<super::footer::FooterPreferences>,
+    /// Hidden quota meters. Absent in older files, which show every meter.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient"
+    )]
+    pub(super) quota_meters: Option<QuotaMeterPreferences>,
 }
 
 pub(super) fn path_for_local_endpoint(socket_path: &Path) -> PathBuf {

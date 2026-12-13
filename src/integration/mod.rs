@@ -17,10 +17,11 @@ pub(crate) use actions::{
 #[cfg(test)]
 pub(crate) use env::integration_env_lock;
 pub(crate) use env::{
-    apply_pane_base_env, HERDR_PANE_ID_ENV_VAR, HERDR_TAB_ID_ENV_VAR, HERDR_WORKSPACE_ID_ENV_VAR,
+    apply_pane_base_env, home_dir, HERDR_PANE_ID_ENV_VAR, HERDR_TAB_ID_ENV_VAR,
+    HERDR_WORKSPACE_ID_ENV_VAR,
 };
 pub(crate) use registry::{
-    experimental_letta_integration_status, installed_integration_statuses,
+    experimental_letta_integration_status, find_command, installed_integration_statuses,
     integration_recommendations, integration_target_label, print_outdated_update_notice,
 };
 pub(crate) use types::{

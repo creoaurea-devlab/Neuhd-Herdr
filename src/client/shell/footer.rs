@@ -1,10 +1,10 @@
 //! The footer: a thin bar along the bottom of the whole window, under the sidebar and the
 //! terminal area. One row by default; drag its top edge up to grow it like a console (at most
-//! 40% of the screen), or fold/unfold it with the `▴/▾` button or the keybind. Rows below the
-//! first are empty space for later widgets.
+//! 40% of the screen), or fold/unfold it with the `▴/▾` button or the keybind.
 //!
-//! The footer is a row of slots, left to right. Slot 1 is the Claude usage quota
-//! (`footer_quota.rs`); the fold button sits at the right edge.
+//! It holds the agents' quota meters (`footer_quota.rs`): side by side in one row, or one agent
+//! per row when the footer is tall enough. A click on a meter opens its login settings. The fold
+//! button sits at the right edge of the first row.
 //!
 //! Client presentation state only: nothing here reaches the server except the surface resize
 //! that follows a height change. A drag previews the bar live and resizes the panes once, on
@@ -12,9 +12,9 @@
 
 use ratatui::widgets::{Clear, Widget as _};
 use serde::{Deserialize, Serialize};
-use std::time::Instant;
 
-use super::footer_quota::{self, QuotaCache, QuotaClock, QuotaView};
+use super::agent_quota::QuotaAgent;
+use super::footer_quota::{self, AgentMeter};
 use super::render::{display_width, put_text};
 use super::*;
 
@@ -61,14 +61,10 @@ pub(super) struct Footer {
     pub(super) height: u16,
     /// Height the unfold control returns to.
     pub(super) expanded_height: u16,
-    pub(super) quota: QuotaCache,
 }
 
 impl Footer {
-    pub(super) fn from_preferences(
-        saved: Option<&FooterPreferences>,
-        quota_path: Option<std::path::PathBuf>,
-    ) -> Self {
+    pub(super) fn from_preferences(saved: Option<&FooterPreferences>) -> Self {
         let saved = saved.cloned().unwrap_or_default();
         Self {
             visible: saved.visible.unwrap_or(true),
@@ -77,7 +73,6 @@ impl Footer {
                 .expanded_height
                 .unwrap_or(DEFAULT_EXPANDED_HEIGHT)
                 .max(2),
-            quota: QuotaCache::new(quota_path),
         }
     }
 
@@ -91,16 +86,12 @@ impl Footer {
         };
         (preferences != FooterPreferences::default()).then_some(preferences)
     }
-
-    pub(super) fn next_deadline(&self) -> Option<Instant> {
-        self.visible.then(|| self.quota.next_deadline()).flatten()
-    }
 }
 
 /// A captured drag on the footer's top edge. Only `preview` changes while it runs.
 #[derive(Clone, Debug)]
 pub(super) struct FooterDrag {
-    press_row: u16,
+    press: (u16, u16),
     original: u16,
     pub(super) preview: u16,
     moved: bool,
@@ -113,13 +104,23 @@ pub(super) struct FooterHits {
     /// Top row except the button: pressing it starts a resize drag.
     pub(super) grip: Rect,
     pub(super) toggle: Rect,
+    /// Each agent's meter, in `QuotaAgent::ALL` order; empty when it is not drawn.
+    pub(super) meters: [Rect; QuotaAgent::ALL.len()],
+}
+
+impl FooterHits {
+    fn meter_at(&self, point: (u16, u16)) -> Option<QuotaAgent> {
+        QuotaAgent::ALL
+            .into_iter()
+            .find(|agent| super::contains(self.meters[*agent as usize], point))
+    }
 }
 
 /// Draws the footer into `area` (the whole bar, all rows) and returns its click targets.
 pub(super) fn render_footer(
     buffer: &mut Buffer,
     area: Rect,
-    quota: &QuotaView,
+    meters: &[&AgentMeter],
     mouse_capture: bool,
     palette: &Palette,
 ) -> FooterHits {
@@ -151,33 +152,43 @@ pub(super) fn render_footer(
         hits.grip = Rect::new(area.x, area.y, area.width - TOGGLE_WIDTH, 1);
         right = toggle.x;
     }
-    // Slot 1: quota. Later slots start where it ends.
-    let slot = Rect::new(
-        area.x.saturating_add(1),
-        area.y,
-        right.saturating_sub(area.x.saturating_add(2)),
-        1,
-    );
-    render_quota_slot(buffer, slot, quota, palette);
+    let left = area.x.saturating_add(1);
+    let width = right.saturating_sub(left.saturating_add(1));
+    if width > 0 {
+        render_meters(
+            buffer,
+            Rect::new(left, area.y, width, area.height),
+            meters,
+            palette,
+            &mut hits,
+        );
+    }
     hits
 }
 
-/// Draws the quota widget into `slot` and returns the columns it used.
-fn render_quota_slot(buffer: &mut Buffer, slot: Rect, quota: &QuotaView, palette: &Palette) -> u16 {
-    if slot.width == 0 {
-        return 0;
-    }
-    let mut x = slot.x;
-    for (text, style) in footer_quota::quota_segments(quota, slot.width, palette) {
-        let remaining = slot.right().saturating_sub(x);
-        if remaining == 0 {
-            break;
+/// Draws the quota meters into `area` and records where each agent's meter ended up.
+fn render_meters(
+    buffer: &mut Buffer,
+    area: Rect,
+    meters: &[&AgentMeter],
+    palette: &Palette,
+    hits: &mut FooterHits,
+) {
+    let rows = footer_quota::meter_rows(meters, area.width, area.height, palette);
+    for (y, parts) in (area.y..area.bottom()).zip(rows) {
+        let mut x = area.x;
+        for part in parts {
+            let start = x;
+            for (text, style) in part.segments {
+                let width = display_width(&text).min(area.right() - x);
+                put_text(buffer, x, y, width, &text, style.bg(palette.panel_bg));
+                x += width;
+            }
+            if let Some(agent) = part.agent {
+                hits.meters[agent as usize] = Rect::new(start, y, x - start, 1);
+            }
         }
-        let width = display_width(&text).min(remaining);
-        put_text(buffer, x, slot.y, width, &text, style.bg(palette.panel_bg));
-        x += width;
     }
-    x - slot.x
 }
 
 impl ClientShellState {
@@ -264,7 +275,7 @@ impl ClientShellState {
         if super::contains(self.hits.footer.grip, point) {
             let original = self.footer_rows();
             self.chrome_drag = Some(ClientChromeDrag::Footer(FooterDrag {
-                press_row: point.1,
+                press: point,
                 original,
                 preview: original,
                 moved: false,
@@ -272,12 +283,16 @@ impl ClientShellState {
             outcome.repaint = true;
             return true;
         }
+        if let Some(agent) = self.hits.footer.meter_at(point) {
+            self.open_logins(Some(agent), outcome);
+            return true;
+        }
         false
     }
 
     fn footer_drag_height(&self, drag: &FooterDrag, row: u16) -> u16 {
         let rows = self.last_composed_size.map_or(0, |(_, rows)| rows);
-        let desired = i32::from(drag.original) + i32::from(drag.press_row) - i32::from(row);
+        let desired = i32::from(drag.original) + i32::from(drag.press.1) - i32::from(row);
         let limit = i32::from(max_height(rows).max(1));
         desired.clamp(1, limit) as u16
     }
@@ -288,7 +303,7 @@ impl ClientShellState {
         };
         let preview = self.footer_drag_height(drag, row);
         if let Some(ClientChromeDrag::Footer(drag)) = self.chrome_drag.as_mut() {
-            drag.moved |= row != drag.press_row;
+            drag.moved |= row != drag.press.1;
             drag.preview = preview;
         }
         outcome.repaint = true;
@@ -302,21 +317,15 @@ impl ClientShellState {
     ) {
         outcome.repaint = true;
         if !drag.moved {
+            // The first row doubles as the resize grip, so its meters react on release.
+            if let Some(agent) = self.hits.footer.meter_at(drag.press) {
+                self.open_logins(Some(agent), outcome);
+            }
             return;
         }
         let height = self.footer_drag_height(&drag, row);
         if height != drag.original {
             self.set_footer_height(height, outcome);
-        }
-    }
-
-    /// Reads the quota file when a poll is due; never called from render.
-    pub(crate) fn tick_footer(&mut self, now: Instant, outcome: &mut ClientShellInput) {
-        if !self.footer.visible {
-            return;
-        }
-        if self.footer.quota.tick_if_due(now, QuotaClock::system) {
-            outcome.repaint = true;
         }
     }
 }
@@ -343,18 +352,18 @@ mod tests {
 
     #[test]
     fn defaults_serialize_to_nothing() {
-        assert_eq!(Footer::from_preferences(None, None).to_preferences(), None);
+        assert_eq!(Footer::from_preferences(None).to_preferences(), None);
     }
 
     #[test]
     fn preferences_round_trip() {
-        let mut footer = Footer::from_preferences(None, None);
+        let mut footer = Footer::from_preferences(None);
         footer.visible = false;
         footer.height = 7;
         footer.expanded_height = 9;
         let json = serde_json::to_string(&footer.to_preferences()).unwrap_or_default();
         let saved: Option<FooterPreferences> = serde_json::from_str(&json).unwrap_or_default();
-        let restored = Footer::from_preferences(saved.as_ref(), None);
+        let restored = Footer::from_preferences(saved.as_ref());
         assert!(!restored.visible);
         assert_eq!((restored.height, restored.expanded_height), (7, 9));
     }
@@ -363,7 +372,7 @@ mod tests {
     fn partial_and_out_of_range_preferences_fill_in_defaults() {
         let saved: FooterPreferences =
             serde_json::from_str(r#"{"height":0,"expanded_height":1}"#).unwrap_or_default();
-        let footer = Footer::from_preferences(Some(&saved), None);
+        let footer = Footer::from_preferences(Some(&saved));
         assert!(footer.visible);
         assert_eq!(footer.height, 1);
         assert_eq!(footer.expanded_height, 2);

@@ -1228,6 +1228,22 @@
     },
     "request": {
       "$defs": {
+        "AgentLoginParams": {
+          "description": "Opens the agent's own sign-in command in a popup. Herdr never handles the credentials.",
+          "properties": {
+            "agent": {
+              "$ref": "#/schemas/request/$defs/LoginAgent"
+            },
+            "no_browser": {
+              "description": "Ask the agent to print a link or code instead of opening a browser on the server.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "agent"
+          ],
+          "type": "object"
+        },
         "AgentPromptParams": {
           "properties": {
             "target": {
@@ -2595,6 +2611,15 @@
             "ratio"
           ],
           "type": "object"
+        },
+        "LoginAgent": {
+          "description": "An agent whose command-line tool has its own sign-in.",
+          "enum": [
+            "claude",
+            "codex",
+            "agy"
+          ],
+          "type": "string"
         },
         "NotificationShowParams": {
           "properties": {
@@ -6628,6 +6653,22 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/LayoutDockParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "agent.login",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/AgentLoginParams"
             }
           },
           "required": [

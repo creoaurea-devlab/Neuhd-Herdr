@@ -314,7 +314,7 @@ pub(super) fn pane_menu_settings_label(
     }
 }
 
-fn set_hidden(ids: &mut Vec<String>, id: &str, hidden: bool) {
+pub(super) fn set_hidden(ids: &mut Vec<String>, id: &str, hidden: bool) {
     if hidden {
         if !ids.iter().any(|known| known == id) {
             ids.push(id.to_owned());

@@ -70,6 +70,7 @@ impl ClientShellState {
             pane_menu: (!self.pane_menu.is_empty()).then(|| self.pane_menu.clone()),
             sidebar_sections: self.sidebar_sections.to_preferences(),
             footer: self.footer.to_preferences(),
+            quota_meters: self.agent_accounts.to_preferences(),
         };
         if let Err(error) = preferences::store(path, preferences) {
             self.set_endpoint_error(error);
@@ -167,6 +168,8 @@ impl ClientShellConfig {
             preferences_path: None,
             preferences: preferences::ClientChromePreferences::default(),
             quota_path: super::footer_quota::default_quota_path(),
+            quota_probe: None,
+            server_is_remote: false,
             startup_config_diagnostic: None,
             startup_onboarding: false,
         }
@@ -179,6 +182,12 @@ impl ClientShellConfig {
 
     pub(crate) fn with_startup_onboarding(mut self, show: bool) -> Self {
         self.startup_onboarding = show;
+        self
+    }
+
+    /// Lets the quota meters run the agents' own status commands in the background.
+    pub(crate) fn with_agent_checks(mut self) -> Self {
+        self.quota_probe = Some(super::agent_quota::probe);
         self
     }
 
@@ -214,7 +223,7 @@ impl ClientShellConfig {
     }
 
     pub(crate) fn with_endpoint_preferences(
-        self,
+        mut self,
         socket_path: &std::path::Path,
         remote_identity: Option<&str>,
     ) -> Self {
@@ -223,6 +232,7 @@ impl ClientShellConfig {
             .filter(|(target, session)| !target.is_empty() && !session.is_empty());
         match identity {
             Some((target, session)) => {
+                self.server_is_remote = true;
                 self.with_preferences_path(preferences::path_for_remote_endpoint(&target, &session))
             }
             None => self.with_local_endpoint(socket_path),
